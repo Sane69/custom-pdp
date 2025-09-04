@@ -1,0 +1,234 @@
+{{ 'custom-pdp.css' | asset_url | stylesheet_tag }}
+
+<section class="custom-product">
+  <div class="product-container">
+    <div class="custom-product__wrapper">
+      <div class="product-media">
+        <img
+          src="{{ product.featured_image | image_url: width: 800 }}"
+          alt="{{ product.title | escape }}"
+          class="product__image js-product-image"
+          data-media-id="{{ product.featured_image.id }}"
+        >
+      </div>
+      <div class="product-information">
+        <form method="post" action="/cart/add" id="product-form-{{ product.id }}">
+          <input
+            type="hidden"
+            name="id"
+            value="{{ product.selected_or_first_available_variant.id }}"
+            class="js-variant-id"
+          >
+
+          {% for block in section.blocks %}
+            {% case block.type %}
+              {% when 'title' %}
+                <h1 class="product__title">{{ product.title }}</h1>
+
+              {% when 'description' %}
+                <div class="product__description rte">{{ product.description }}</div>
+
+              {% when 'price' %}
+                <div class="product__price js-product-price">
+                  {{ product.selected_or_first_available_variant.price | money_with_currency }}
+                </div>
+
+              {% when 'variants' %}
+                {% for option in product.options_with_values %}
+                  <fieldset class="product__option">
+                    <legend>{{ option.name }}</legend>
+
+                    {% for value in option.values %}
+                      <label>
+                        <input
+                          type="radio"
+                          name="option-{{ option.position }}"
+                          value="{{ value }}"
+                          class="js-variant-input"
+                          {% if option.selected_value == value %}
+                            checked
+                          {% endif %}
+                        >
+                        {{ value }}
+                      </label>
+                    {% endfor %}
+                  </fieldset>
+                {% endfor %}
+
+              {% when 'button' %}
+                <button type="submit" class="product__add-to-cart">
+                  {{ 'products.product.add_to_cart' | t }}
+                </button>
+
+              {% when 'custom-form' %}
+                <div class="custom-fields">
+                  <div class="custom-fields__block">
+                    <label for="first_name">First name</label>
+                    <input type="text" id="first_name" name="properties[First name]" required>
+                  </div>
+                  <div class="custom-fields__block">
+                    <label for="last_name">Last name</label>
+                    <input type="text" id="last_name" name="properties[Last name]" required>
+                  </div>
+                  <div class="custom-fields__block">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="properties[Email]" required>
+                  </div>
+                  <div class="custom-fields__block">
+                    <label for="phone">Phone number</label>
+                    <input type="tel" id="phone" name="properties[Phone number]" required>
+                  </div>
+                  <div class="custom-fields__block">
+                    <label for="postal_code">Postal code</label>
+                    <input type="text" id="postal_code" name="properties[Postal code]" required>
+                  </div>
+                  <div class="custom-fields__block">
+                    <label for="birth_date">Date of birth</label>
+                    <input type="date" id="birth_date" name="properties[Date of birth]" required>
+                  </div>
+                  <div class="custom-fields__block">
+                    <label for="gender">Gender</label>
+                    <select id="gender" name="properties[Gender]" required>
+                      <option value="" disabled selected>Select gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div class="custom-fields__block">
+                    <label for="user_code">User code (optional)</label>
+                    <input type="text" id="user_code" name="properties[User code]">
+                  </div>
+                </div>
+            {% endcase %}
+          {% endfor %}
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="ProductJson">
+  {{ product | json }}
+</script>
+<script>
+  const currencySymbol = '{{ cart.currency.symbol }}';
+
+  function formatPrice(cents) {
+    return (cents / 100).toFixed(2) + ' ' + currencySymbol;
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const productData = JSON.parse(document.getElementById('ProductJson').textContent);
+    const variantInputs = document.querySelectorAll('.js-variant-input');
+    const variantIdInput = document.querySelector('.js-variant-id');
+    const priceContainer = document.querySelector('.js-product-price');
+    const mainImage = document.querySelector('.js-product-image');
+    const addToCartBtn = document.querySelector('.product__add-to-cart');
+
+    function getSelectedOptions() {
+      const groups = {};
+      variantInputs.forEach((input) => {
+        if (input.checked) {
+          groups[input.name] = input.value;
+        }
+      });
+      return productData.options.map((opt, index) => groups[`option-${index + 1}`]);
+    }
+
+    function findVariant(options) {
+      return productData.variants.find((variant) => {
+        return variant.options.every((value, index) => value === options[index]);
+      });
+    }
+
+    function updateVariant(variant) {
+      if (!variant) return;
+
+      if (variantIdInput) {
+        variantIdInput.value = variant.id;
+      }
+
+      if (priceContainer) {
+        priceContainer.innerHTML = formatPrice(variant.price);
+      }
+
+      if (variant.featured_image && mainImage) {
+        mainImage.src = variant.featured_image.src;
+        mainImage.setAttribute('data-media-id', variant.featured_image.id);
+      }
+
+      const newUrl = `${window.location.pathname}?variant=${variant.id}`;
+      window.history.replaceState({}, '', newUrl);
+
+      const addToCartBtn = document.querySelector('.product__add-to-cart');
+      if (addToCartBtn) {
+        addToCartBtn.disabled = !variant.available;
+        if (addToCartBtn.disabled) {
+          addToCartBtn.classList.add('disabled');
+          addToCartBtn.textContent = 'Sold Out';
+        } else {
+          addToCartBtn.textContent = 'Add to cart';
+          addToCartBtn.classList.remove('disabled');
+        }
+      }
+    }
+
+    variantInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        const options = getSelectedOptions();
+        const variant = findVariant(options);
+        updateVariant(variant);
+      });
+    });
+
+    const initialOptions = getSelectedOptions();
+    const initialVariant = findVariant(initialOptions);
+    updateVariant(initialVariant);
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Product Page Custom",
+  "settings": [],
+  "blocks": [
+    {
+      "type": "title",
+      "name": "Product title",
+      "limit": 1
+    },
+    {
+      "type": "description",
+      "name": "Product description",
+      "limit": 1
+    },
+    {
+      "type": "price",
+      "name": "Product price",
+      "limit": 1
+    },
+    {
+      "type": "variants",
+      "name": "Variant selector",
+      "limit": 1
+    },
+    {
+      "type": "button",
+      "name": "Add to cart button",
+      "limit": 1
+    },
+    {
+      "type": "custom-form",
+      "name": "Custom form",
+      "limit": 1
+    }
+  ],
+  "presets": [
+    {
+      "name": "Product Page Custom",
+      "category": "Product"
+    }
+  ]
+}
+{% endschema %}
