@@ -1,0 +1,55 @@
+{%- comment -%}
+  Parameters:
+  - paginate {Object} - Pagination object.
+  - style - {String} - "traditional" or "modern" (optional, default is "traditional").
+  - class {String} - Custom css class to add
+  - pagination_suffix {String} - Anything to append to the end of the pagination urls, e.g. anchors
+  - prev_text {String} - Screen reader text for the previous button (optional, default is "Previous").
+  - next_text {String} - Screen reader text for the next button (optional, default is "Next").
+  - prev_icon {String} - Markup to use for the previous arrow button (optional, default is icon-chevron-left).
+  - next_icon {String} - Markup to use for the next arrow button (optional, default is icon-chevron-right).
+
+  Usage:
+  {%- assign newer_articles = 'blogs.pagination.newer_articles' | t -%}
+  {%- assign older_articles = 'blogs.pagination.older_articles' | t -%}
+  {%- capture prev_icon -%}{% render 'icon-arrow-left' %}{%- endcapture -%}
+  {%- capture next_icon -%}{% render 'icon-arrow-right' %}{%- endcapture -%}
+
+  {% render 'pagination',
+    paginate: paginate,
+    class: 'custom-class',
+    pagination_suffix: '#comments'
+    prev_text: newer_articles,
+    prev_icon: prev_icon,
+    next_text: older_articles,
+    next_icon: next_icon
+  %}
+{%- endcomment -%}
+
+{%- liquid
+
+  assign style = style | default: "traditional"
+-%}
+
+{%- if paginate.pages > 1 -%}
+  {%- liquid
+    assign default_prev_text = 'general.pagination.previous' | t
+    assign default_next_text = 'general.pagination.next' | t
+  -%}
+
+  <nav aria-label="{{ 'general.pagination.label' | t }}">
+    {% if style == "traditional" %}
+      <div class="pagination--modern ml-auto mr-auto w-full text-center{% unless paginate.next.is_link %} hidden{% endunless %}{% if class %} {{ class }}{% endif %} js-pagination" data-is-more-results="{{ paginate.next.is_link }}" data-pagination-style="{{ style }}">
+        {%- liquid
+          assign visible_results = paginate.current_page | times: paginate.page_size | at_most: paginate.items
+          assign total_items_float = paginate.items | plus: 0.0
+          assign pagination_percent = 100 | divided_by: total_items_float | times: visible_results | round: 1
+        -%}
+        <div class="pagination__bar relative mt-4 js-pagination-bar" style="--pagination-percent: {{ pagination_percent }}%;"></div>
+        <a href="{{ paginate.next.url }}" class="secondary-btn mt-8 js-pagination-load-more">
+          Show more
+        </a>
+      </div>
+    {% endif %}
+  </nav>
+{%- endif -%}
